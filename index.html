@@ -50,6 +50,7 @@
   <button data-act="wardrobe">کمد</button>
   <button data-act="light">خاموش کردن چراغ</button>
   <button data-act="wave">سلام</button>
+  <button data-act="cat">پیشی</button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -303,9 +304,10 @@
   shirt.position.set(0.3, 0.2, 0.1);
   shirt.visible = false;
 
-  // Chair
+  // Chair — placed in front of the desk and turned to face it
   const chair = new THREE.Group();
-  chair.position.set(-1.6, 0, -0.6);
+  chair.position.set(-3.2, 0, -2.2);
+  chair.rotation.y = Math.PI;
   scene.add(chair);
   addTo(chair, new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.8), M.wood)).position.y = 0.5;
   addTo(chair, new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.9, 0.1), M.wood)).position.set(0, 0.95, -0.35);
@@ -318,20 +320,36 @@
   box(0.4, 0.4, 0.3, M.book, 3.2, 2.85, -ROOM / 2 + 0.4);
   box(0.3, 0.5, 0.3, M.book2, 3.8, 2.9, -ROOM / 2 + 0.4);
 
-  // Cat
+  // Cat — body in its own group so it can sit, plus a proper curved tail
   const cat = new THREE.Group();
   cat.position.set(1.8, 0, 2.6);
   scene.add(cat);
-  addTo(cat, new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12), M.catBody)).position.y = 0.35;
-  addTo(cat, new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), M.catBody)).position.set(0, 0.7, 0.2);
-  const ear1 = addTo(cat, new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 4), M.catDark));
+  const catBodyGroup = new THREE.Group();
+  cat.add(catBodyGroup);
+  addTo(catBodyGroup, new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12), M.catBody)).position.y = 0.35;
+  addTo(catBodyGroup, new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), M.catBody)).position.set(0, 0.7, 0.2);
+  const ear1 = addTo(catBodyGroup, new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 4), M.catDark));
   ear1.position.set(-0.1, 0.9, 0.2);
-  const ear2 = addTo(cat, new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 4), M.catDark));
+  const ear2 = addTo(catBodyGroup, new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 4), M.catDark));
   ear2.position.set(0.1, 0.9, 0.2);
-  const tail = addTo(cat, new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 8), M.catBody));
-  tail.position.set(0, 0.45, -0.35); tail.rotation.x = 0.8;
-  const catEyeL = addTo(cat, new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), M.eye)); catEyeL.position.set(-0.08, 0.75, 0.37);
-  const catEyeR = addTo(cat, new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), M.eye)); catEyeR.position.set(0.08, 0.75, 0.37);
+  const catEyeL = addTo(catBodyGroup, new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), M.eye)); catEyeL.position.set(-0.08, 0.75, 0.37);
+  const catEyeR = addTo(catBodyGroup, new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), M.eye)); catEyeR.position.set(0.08, 0.75, 0.37);
+  const catNose = addTo(catBodyGroup, new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), M.blush)); catNose.position.set(0, 0.66, 0.39);
+  const tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 0.34, -0.28);
+  catBodyGroup.add(tailPivot);
+  const tailCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0, 0.03, -0.2),
+    new THREE.Vector3(0, 0.2, -0.38),
+    new THREE.Vector3(0, 0.42, -0.36),
+    new THREE.Vector3(0, 0.54, -0.2)
+  ]);
+  addTo(tailPivot, new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 20, 0.055, 8, false), M.catBody));
+  const tailTip = addTo(tailPivot, new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), M.catDark));
+  tailTip.position.copy(tailCurve.points[4]);
+  const catTargets = [];
+  cat.traverse(o => { if (o.isMesh) catTargets.push(o); });
 
   // Plush (Stitch-like, original design)
   const plush = new THREE.Group();
@@ -574,23 +592,74 @@
     { id: 'bed', x: 3.2, z: -2.8, hx: 1.25, hz: 1.75 },
     { id: 'desk', x: -3.2, z: -3.8, hx: 1.15, hz: 0.6 },
     { id: 'wardrobe', x: -4.2, z: 1.8, hx: 0.65, hz: 1.05 },
-    { id: 'chair', x: -1.6, z: -0.6, hx: 0.45, hz: 0.45 },
+    { id: 'chair', x: -3.2, z: -2.2, hx: 0.45, hz: 0.45 },
     { id: 'plant', x: 4.1, z: 3.8, hx: 0.3, hz: 0.3 },
     { id: 'smallPlant', x: -4.3, z: -1.6, hx: 0.22, hz: 0.22 },
     { id: 'cat', x: 1.8, z: 2.6, hx: 0.35, hz: 0.35 },
     { id: 'plush', x: 3.4, z: 0.6, hx: 0.4, hz: 0.4 }
   ];
   const BODY_R = 0.28;
-  function blocked(x, z) {
+  function furnitureBlocked(x, z, radius, skipId) {
     for (const o of OBSTACLES) {
+      if (o.id === skipId) continue;
       if (state.pendingAct === 'sleep' && o.id === 'bed') continue;
       if (state.pendingAct === 'sit' && o.id === 'chair') continue;
       if (state.pendingAct === 'wardrobe' && o.id === 'wardrobe') continue;
+      if (state.pendingAct === 'cat' && o.id === 'cat') continue;
       const dx = Math.max(Math.abs(x - o.x) - o.hx, 0);
       const dz = Math.max(Math.abs(z - o.z) - o.hz, 0);
-      if (dx * dx + dz * dz < BODY_R * BODY_R) return true;
+      if (dx * dx + dz * dz < radius * radius) return true;
     }
     return false;
+  }
+  function blocked(x, z) { return furnitureBlocked(x, z, BODY_R, null); }
+
+  // ---------- Cat roaming ----------
+  const catAI = {
+    target: new THREE.Vector3(1.8, 0, 2.6),
+    mode: 'wait',          // 'walk' | 'sit' | 'wait'
+    timer: 1.2,
+    sitting: false,
+    blink: 2
+  };
+  function pickCatSpot() {
+    for (let i = 0; i < 40; i++) {
+      const x = (Math.random() * 2 - 1) * 4.0;
+      const z = (Math.random() * 2 - 1) * 3.8 - 0.2;
+      if (!furnitureBlocked(x, z, 0.45, 'cat')) { catAI.target.set(x, 0, z); return; }
+    }
+    catAI.target.set(0, 0, 2.5);
+  }
+  function updateCat(dt, t) {
+    tailPivot.rotation.z = Math.sin(t * 2.4) * 0.26;
+    tailPivot.rotation.x = Math.sin(t * 1.3) * 0.1;
+    catAI.blink -= dt;
+    const blink = catAI.blink < 0.12 ? 0.12 : 1;
+    if (catAI.blink < 0) catAI.blink = 2 + Math.random() * 3;
+    catEyeL.scale.y = blink; catEyeR.scale.y = blink;
+
+    if (catAI.mode === 'walk') {
+      const to = new THREE.Vector3().subVectors(catAI.target, cat.position);
+      to.y = 0;
+      const dist = to.length();
+      if (dist < 0.12) {
+        catAI.sitting = Math.random() < 0.45;
+        catAI.mode = catAI.sitting ? 'sit' : 'wait';
+        catAI.timer = catAI.sitting ? 2 + Math.random() * 2.5 : 0.7 + Math.random() * 1.4;
+      } else {
+        to.normalize();
+        cat.position.addScaledVector(to, Math.min(dist, 0.9 * dt));
+        cat.rotation.y = Math.atan2(to.x, to.z);
+      }
+    } else {
+      catAI.timer -= dt;
+      if (catAI.timer <= 0) { catAI.sitting = false; pickCatSpot(); catAI.mode = 'walk'; }
+    }
+    const k = Math.min(1, dt * 5);
+    const sy = catAI.sitting ? 0.82 : 1;
+    catBodyGroup.scale.y += (sy - catBodyGroup.scale.y) * k;
+    catBodyGroup.position.y += ((catAI.sitting ? -0.05 : 0) - catBodyGroup.position.y) * k;
+    tailPivot.position.y = 0.34 + catBodyGroup.position.y;
   }
 
   const OUTFITS = [
@@ -627,7 +696,7 @@
       sleepBtn.textContent = 'خوابیدن';
     }
     if (state.busy === 'sit') {
-      character.position.set(-1.6, 0, 0.35);
+      character.position.set(-3.2, 0, -1.25);
       character.rotation.set(0, 0, 0);
       sitBtn.textContent = 'نشستن';
     }
@@ -647,11 +716,27 @@
     ndc.y = -(y / window.innerHeight) * 2 + 1;
   }
 
+  // Walk over to the cat and greet it
+  function goToCat() {
+    if (state.busy) cancelBusy();
+    const away = new THREE.Vector3().subVectors(character.position, cat.position);
+    away.y = 0;
+    if (away.lengthSq() < 0.01) away.set(0, 0, 1);
+    away.normalize();
+    const spot = cat.position.clone().addScaledVector(away, 0.85);
+    clampPos(spot);
+    state.target = spot;
+    state.walking = true; state.stuckTime = 0;
+    state.pendingAct = 'cat';
+    hint.style.opacity = 0;
+  }
+
   function onTap(clientX, clientY) {
     if (state.busy) cancelBusy();
     screenToNDC(clientX, clientY);
     ray.setFromCamera(ndc, camera);
     if (ray.intersectObjects(lampTargets, false).length) { setLamp(!lampOn); return; }
+    if (ray.intersectObjects(catTargets, false).length) { goToCat(); return; }
     const hits = ray.intersectObject(floor, false);
     if (hits.length) {
       const p = hits[0].point.clone();
@@ -691,7 +776,7 @@
       }
       if (state.busy) cancelBusy();
       if (act === 'sit') {
-        state.target = new THREE.Vector3(-1.6, 0, -0.6);
+        state.target = new THREE.Vector3(-3.2, 0, -2.2);
         state.walking = true; state.stuckTime = 0;
         state.pendingAct = 'sit';
       } else if (act === 'sleep') {
@@ -705,6 +790,8 @@
       } else if (act === 'wave') {
         state.busy = 'wave'; state.busyTimer = 2.2;
         say('سلام من سوندر هستم ارههه سوندر همونی که حامی صدام میکنههه', 4200);
+      } else if (act === 'cat') {
+        goToCat();
       }
     });
   });
@@ -718,10 +805,14 @@
     state.pendingAct = null;
     if (a === 'sit') {
       state.busy = 'sit'; state.busyTimer = 999;
-      character.position.set(-1.6, 0, -0.6);
-      character.rotation.set(0, 0, 0);
+      character.position.set(-3.2, 0, -2.2);
+      character.rotation.set(0, Math.PI, 0); // face the desk
       sitBtn.textContent = 'بلند شدن';
       say('اینجا بشینم بهتره.');
+    } else if (a === 'cat') {
+      state.busy = 'cat'; state.busyTimer = 2.0;
+      character.rotation.y = Math.atan2(cat.position.x - character.position.x, cat.position.z - character.position.z);
+      say('پیشی خودمی', 3000);
     } else if (a === 'sleep') {
       state.busy = 'sleep'; state.busyTimer = 999;
       character.position.set(3.2, 0, -1.8);
@@ -814,6 +905,10 @@
       }
     } else if (state.busy === 'sleep') {
       body.position.y = 0.95 + Math.sin(t * 1.5) * 0.01;
+    } else if (state.busy === 'cat') {
+      state.busyTimer -= dt;
+      armR.rotation.x = -0.9 + Math.sin(t * 7) * 0.12;
+      if (state.busyTimer <= 0) { state.busy = null; armR.rotation.x = 0; }
     }
 
     // Wardrobe door animation
@@ -822,8 +917,8 @@
     doorPivot.rotation.y = -state.wardrobeT * 1.8;
     doorRight.rotation.y = state.wardrobeT * 1.8;
 
-    // Cat idle tail
-    tail.rotation.z = Math.sin(t * 2) * 0.2;
+    // Cat walks around the room, stops and sometimes sits down
+    updateCat(dt, t);
 
     // Camera follow softly
     const camTarget = new THREE.Vector3(character.position.x * 0.4, 1, character.position.z * 0.4);
