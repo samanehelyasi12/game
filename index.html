@@ -256,16 +256,11 @@
   const addTo = (g, mesh) => { mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); return mesh; };
   addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 3.4), M.wood)).position.y = 0.25;
   addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.35, 3.1), M.bed)).position.y = 0.67;
-  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 2.0), M.blanket)).position.set(0, 0.9, 0.5);
+  const bedBlanket = addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 2.0), M.blanket));
+  bedBlanket.position.set(0, 0.9, 0.5);
   addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.6, 0.2), M.woodDark)).position.set(0, 1.0, -1.6);
   addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.6), M.pillow)).position.set(-0.5, 0.92, -1.2);
   addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.6), M.pillow)).position.set(0.5, 0.92, -1.2);
-  // Duvet pulled up while sleeping: covers the body, leaves only the head out
-  const sleepCover = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.5, 1.6), M.blanket);
-  sleepCover.position.set(3.2, 1.2, -2.9);
-  sleepCover.castShadow = true; sleepCover.receiveShadow = true;
-  sleepCover.visible = false;
-  scene.add(sleepCover);
 
   // Desk
   const desk = new THREE.Group();
@@ -579,7 +574,7 @@
     busyTimer: 0,
     wardrobeOpen: false,
     wardrobeT: 0,
-    sleepCoverT: 0,
+    blanketT: 0,
     walkPhase: 0,
     bubbleTimer: 0,
     stuckTime: 0
@@ -695,6 +690,7 @@
   function resetPose() {
     body.position.set(0, 0, 0);
     body.rotation.set(0, 0, 0);
+    head.position.set(0, 1.72, 0);
     head.rotation.set(0, 0, 0);
     legL.rotation.x = 0; legR.rotation.x = 0;
     legL.userData.knee.rotation.x = 0; legR.userData.knee.rotation.x = 0;
@@ -707,10 +703,6 @@
       character.position.set(3.2, 0, -0.6);
       character.rotation.set(0, 0, 0);
       sleepBtn.textContent = 'خوابیدن';
-      sleepCover.visible = false;
-      state.sleepCoverT = 0;
-      sleepCover.position.set(3.2, 1.35, -2.9);
-      sleepCover.scale.set(1, 1, 1);
     }
     if (state.busy === 'sit') {
       character.position.set(-3.2, 0, -1.25);
@@ -720,6 +712,9 @@
     state.busy = null;
     state.busyTimer = 0;
     state.wardrobeOpen = false;
+    state.blanketT = 0;
+    bedBlanket.position.set(0, 0.9, 0.5);
+    bedBlanket.scale.set(1, 1, 1);
     resetPose();
   }
 
@@ -834,12 +829,12 @@
       state.busy = 'sleep'; state.busyTimer = 999;
       character.position.set(3.2, 0, -2.3); // head rests on the pillows
       character.rotation.set(0, 0, 0);
-      body.position.set(0, 0.95, 0);
+      body.position.set(0, 0.75, 0); // sink into the mattress
       body.rotation.x = -Math.PI / 2;
-      state.sleepCoverT = 0;
-      sleepCover.visible = true;
-      sleepCover.position.set(3.2, 1.35, -2.9);
-      sleepCover.scale.set(1, 1, 0.55);
+      head.position.z = 0.35; // keep the head above the duvet
+      state.blanketT = 0;
+      bedBlanket.position.set(0, 0.9, 0.5);
+      bedBlanket.scale.set(1, 1, 1);
       sleepBtn.textContent = 'بلند شدن';
       say('خیلی خسته‌ام... شب‌بخیر.', 3000);
     } else if (a === 'wardrobe') {
@@ -927,11 +922,14 @@
         dressMesh.visible = true; shirt.visible = true;
       }
     } else if (state.busy === 'sleep') {
-      body.position.y = 0.95 + Math.sin(t * 1.5) * 0.01;
-      // Pull the duvet up over the body; the head stays above it.
-      state.sleepCoverT = Math.min(1, state.sleepCoverT + dt * 2);
-      sleepCover.position.y = 1.35 - 0.15 * state.sleepCoverT;
-      sleepCover.scale.z = 0.55 + 0.45 * state.sleepCoverT;
+      body.position.y = 0.75 + Math.sin(t * 1.5) * 0.01;
+      // Raise the bed's own blue blanket over the body; the head stays out.
+      state.blanketT = Math.min(1, state.blanketT + dt * 2);
+      const bk = state.blanketT;
+      bedBlanket.position.y = 0.9 + 0.28 * bk;
+      bedBlanket.position.z = 0.5 - 0.6 * bk;
+      bedBlanket.scale.y = 1 + 2 * bk;
+      bedBlanket.scale.z = 1 - 0.2 * bk;
     } else if (state.busy === 'cat') {
       state.busyTimer -= dt;
       armR.rotation.x = -0.9 + Math.sin(t * 7) * 0.12;
