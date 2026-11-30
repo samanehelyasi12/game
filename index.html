@@ -201,10 +201,10 @@
   const winSill = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.1, 0.35), M.wallTrim);
   winSill.position.set(0, -1.2, 0.16); winSill.castShadow = true; windowGroup.add(winSill);
   [-1, 1].forEach(side => {
-    const curtain = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.45, 0.09), side < 0 ? M.curtain : M.curtainShade);
+    const curtain = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.45, 0.09), M.curtain);
     curtain.position.set(side * 1.08, 0, 0.14); curtain.castShadow = true; windowGroup.add(curtain);
     for (let k = 0; k < 3; k++) {
-      const fold = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.45, 0.12), side < 0 ? M.curtain : M.curtainShade);
+      const fold = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.45, 0.12), M.curtain);
       fold.position.set(side * (0.92 + k * 0.16), 0, 0.19); windowGroup.add(fold);
     }
   });
@@ -551,7 +551,8 @@
     wardrobeOpen: false,
     wardrobeT: 0,
     walkPhase: 0,
-    bubbleTimer: 0
+    bubbleTimer: 0,
+    stuckTime: 0
   };
   const BOUND = ROOM / 2 - 0.7;
 
@@ -565,6 +566,31 @@
   function clampPos(v) {
     v.x = Math.max(-BOUND, Math.min(BOUND, v.x));
     v.z = Math.max(-BOUND + 0.8, Math.min(BOUND, v.z));
+  }
+
+  // Furniture footprints (x/z centre + half extents) used to stop the character
+  // from walking through objects. The active action's own furniture is ignored.
+  const OBSTACLES = [
+    { id: 'bed', x: 3.2, z: -2.8, hx: 1.25, hz: 1.75 },
+    { id: 'desk', x: -3.2, z: -3.8, hx: 1.15, hz: 0.6 },
+    { id: 'wardrobe', x: -4.2, z: 1.8, hx: 0.65, hz: 1.05 },
+    { id: 'chair', x: -1.6, z: -0.6, hx: 0.45, hz: 0.45 },
+    { id: 'plant', x: 4.1, z: 3.8, hx: 0.3, hz: 0.3 },
+    { id: 'smallPlant', x: -4.3, z: -1.6, hx: 0.22, hz: 0.22 },
+    { id: 'cat', x: 1.8, z: 2.6, hx: 0.35, hz: 0.35 },
+    { id: 'plush', x: 3.4, z: 0.6, hx: 0.4, hz: 0.4 }
+  ];
+  const BODY_R = 0.28;
+  function blocked(x, z) {
+    for (const o of OBSTACLES) {
+      if (state.pendingAct === 'sleep' && o.id === 'bed') continue;
+      if (state.pendingAct === 'sit' && o.id === 'chair') continue;
+      if (state.pendingAct === 'wardrobe' && o.id === 'wardrobe') continue;
+      const dx = Math.max(Math.abs(x - o.x) - o.hx, 0);
+      const dz = Math.max(Math.abs(z - o.z) - o.hz, 0);
+      if (dx * dx + dz * dz < BODY_R * BODY_R) return true;
+    }
+    return false;
   }
 
   const OUTFITS = [
@@ -631,7 +657,7 @@
       const p = hits[0].point.clone();
       clampPos(p);
       state.target = p;
-      state.walking = true;
+      state.walking = true; state.stuckTime = 0;
       hint.style.opacity = 0;
     }
   }
@@ -666,15 +692,15 @@
       if (state.busy) cancelBusy();
       if (act === 'sit') {
         state.target = new THREE.Vector3(-1.6, 0, -0.6);
-        state.walking = true;
+        state.walking = true; state.stuckTime = 0;
         state.pendingAct = 'sit';
       } else if (act === 'sleep') {
         state.target = new THREE.Vector3(3.2, 0, -1.8);
-        state.walking = true;
+        state.walking = true; state.stuckTime = 0;
         state.pendingAct = 'sleep';
       } else if (act === 'wardrobe') {
         state.target = new THREE.Vector3(-2.8, 0, 1.8);
-        state.walking = true;
+        state.walking = true; state.stuckTime = 0;
         state.pendingAct = 'wardrobe';
       } else if (act === 'wave') {
         state.busy = 'wave'; state.busyTimer = 2.2;
@@ -727,13 +753,28 @@
       const dist = toT.length();
       if (dist < 0.08) {
         state.walking = false;
+        state.stuckTime = 0;
         character.position.x = state.target.x;
         character.position.z = state.target.z;
         if (state.pendingAct) startPendingAction();
       } else {
         toT.normalize();
         const step = Math.min(dist, state.speed * dt);
-        character.position.addScaledVector(toT, step);
+        const oldX = character.position.x, oldZ = character.position.z;
+        const nx = oldX + toT.x * step;
+        const nz = oldZ + toT.z * step;
+        // Slide along obstacles instead of passing through them.
+        if (!blocked(nx, oldZ)) character.position.x = nx;
+        if (!blocked(character.position.x, nz)) character.position.z = nz;
+        const moved = Math.hypot(character.position.x - oldX, character.position.z - oldZ);
+        state.stuckTime = moved < step * 0.1 ? state.stuckTime + dt : 0;
+        if (state.stuckTime > 0.6) {
+          state.walking = false;
+          state.target = null;
+          state.pendingAct = null;
+          state.stuckTime = 0;
+          say('جایی گیر کردم، جای دیگه رو امتحان کن.');
+        }
         character.rotation.y = Math.atan2(toT.x, toT.z);
         state.walkPhase += dt * 10;
       }
