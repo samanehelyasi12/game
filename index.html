@@ -61,13 +61,16 @@
   const hint = document.getElementById('hint');
 
   // ---------- Renderer / scene ----------
+  // Lighter settings on phones keep the room smooth without changing its look.
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    (navigator.maxTouchPoints > 1 && Math.min(window.innerWidth, window.innerHeight) < 700);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   // Authored colours are output as-is (no extra sRGB conversion).
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   sceneEl.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -94,7 +97,7 @@
   const sun = new THREE.DirectionalLight(0xfff1d8, 1.05);
   sun.position.set(-4, 9, 4);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(isMobile ? 512 : 1024, isMobile ? 512 : 1024);
   sun.shadow.camera.left = -8; sun.shadow.camera.right = 8;
   sun.shadow.camera.top = 8; sun.shadow.camera.bottom = -8;
   scene.add(sun);
@@ -615,6 +618,7 @@
   function blocked(x, z) { return furnitureBlocked(x, z, BODY_R, null); }
 
   // ---------- Cat roaming ----------
+  const catDir = new THREE.Vector3();
   const catAI = {
     target: new THREE.Vector3(1.8, 0, 2.6),
     mode: 'wait',          // 'walk' | 'sit' | 'wait'
@@ -639,7 +643,7 @@
     catEyeL.scale.y = blink; catEyeR.scale.y = blink;
 
     if (catAI.mode === 'walk') {
-      const to = new THREE.Vector3().subVectors(catAI.target, cat.position);
+      const to = catDir.subVectors(catAI.target, cat.position);
       to.y = 0;
       const dist = to.length();
       if (dist < 0.12) {
@@ -832,6 +836,8 @@
 
   // ---------- Loop ----------
   const clock = new THREE.Clock();
+  const walkDir = new THREE.Vector3();
+  const camTarget = new THREE.Vector3();
   function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.05);
@@ -839,7 +845,7 @@
 
     // Walking
     if (state.walking && state.target) {
-      const toT = new THREE.Vector3().subVectors(state.target, character.position);
+      const toT = walkDir.subVectors(state.target, character.position);
       toT.y = 0;
       const dist = toT.length();
       if (dist < 0.08) {
@@ -921,7 +927,7 @@
     updateCat(dt, t);
 
     // Camera follow softly
-    const camTarget = new THREE.Vector3(character.position.x * 0.4, 1, character.position.z * 0.4);
+    camTarget.set(character.position.x * 0.4, 1, character.position.z * 0.4);
     camera.position.x += (camTarget.x * 0.5 - camera.position.x) * 0.05;
     camera.lookAt(camTarget);
 
