@@ -126,6 +126,52 @@
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2.5, 2.5);
     return t;
   }
+  function makeRugTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 320;
+    const x = c.getContext('2d');
+    const W = c.width, H = c.height;
+    x.fillStyle = '#f3e8ef'; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 1200; i++) {
+      x.fillStyle = i % 2 ? 'rgba(255,255,255,0.25)' : 'rgba(200,170,190,0.2)';
+      x.fillRect(Math.random() * W, Math.random() * H, 2, 1);
+    }
+    x.strokeStyle = '#c97aa0'; x.lineWidth = 18;
+    x.strokeRect(14, 14, W - 28, H - 28);
+    x.strokeStyle = '#f7c9dc'; x.lineWidth = 6;
+    x.strokeRect(38, 38, W - 76, H - 76);
+    for (let gx = 80; gx < W - 60; gx += 70) {
+      for (let gy = 60; gy < H - 60; gy += 70) {
+        x.fillStyle = 'rgba(201,122,160,0.35)';
+        x.beginPath(); x.arc(gx, gy, 10, 0, Math.PI * 2); x.fill();
+      }
+    }
+    x.save();
+    x.fillStyle = '#7a3d59';
+    x.font = 'bold 56px Georgia, serif';
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillText('baekhyun', W / 2, H / 2 + 10);
+    x.restore();
+    const t = new THREE.CanvasTexture(c);
+    t.anisotropy = 8;
+    return t;
+  }
+  function makePictureTexture() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 192;
+    const x = c.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 0, 192);
+    g.addColorStop(0, '#87CEEB'); g.addColorStop(1, '#E0F7FA');
+    x.fillStyle = g; x.fillRect(0, 0, 256, 192);
+    x.fillStyle = '#FFD93D'; x.beginPath(); x.arc(200, 40, 28, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#7BC67E'; x.beginPath();
+    x.moveTo(0, 140); x.quadraticCurveTo(60, 80, 128, 120); x.quadraticCurveTo(200, 160, 256, 100);
+    x.lineTo(256, 192); x.lineTo(0, 192); x.fill();
+    x.fillStyle = '#5aa85e'; x.beginPath();
+    x.moveTo(0, 160); x.quadraticCurveTo(80, 120, 160, 150); x.quadraticCurveTo(220, 170, 256, 140);
+    x.lineTo(256, 192); x.lineTo(0, 192); x.fill();
+    return new THREE.CanvasTexture(c);
+  }
   const M = {
     floor: new THREE.MeshStandardMaterial({ map: makeWoodTexture(), roughness: 0.85, metalness: 0 }),
     wall: mat(0xeaf5ff),
@@ -140,9 +186,9 @@
     cloud: mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.25 }),
     rug: mat(0xffe4ee),
     rugTrim: mat(0xffb6d1),
-    curtain: mat(0xffd9e8),
+    curtain: mat(0xc9a7e8),
     curtainShade: mat(0xcfe6ff),
-    door: mat(0x9fd8c4),
+    door: mat(0xc3a0e8),
     doorFrame: mat(0xffffff),
     picture: mat(0x8fd0f0),
     pictureFrame: mat(0x8a5a36),
@@ -185,8 +231,9 @@
   box(ROOM, 0.25, 0.1, M.wallTrim, 0, 0.12, -ROOM / 2 + 0.12); // skirting back
   box(0.1, 0.25, ROOM, M.wallTrim, -ROOM / 2 + 0.12, 0.12, 0); // skirting left
   box(0.1, 0.25, ROOM, M.wallTrim, ROOM / 2 - 0.12, 0.12, 0);  // skirting right
-  box(3.8, 0.05, 2.6, M.rugTrim, 0.5, 0.015, 1.6);       // rug border
-  const rug = box(3.6, 0.04, 2.4, M.rug, 0.5, 0.035, 1.6);
+  const rugMat = new THREE.MeshStandardMaterial({ map: makeRugTexture(), roughness: 0.9 });
+  box(2.4, 0.05, 1.6, M.rugTrim, 0.3, 0.015, 1.4);       // rug border
+  const rug = box(2.2, 0.04, 1.4, rugMat, 0.3, 0.035, 1.4);
   rug.receiveShadow = true;
 
   // Window on back wall: frame, glass, clouds, mullions, sill and curtains
@@ -225,8 +272,9 @@
   doorFrame.position.y = 1.45; doorFrame.castShadow = true; doorGroup.add(doorFrame);
   const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(1.35, 2.65, 0.09), M.door);
   doorPanel.position.set(0, 1.35, 0.08); doorPanel.castShadow = true; doorGroup.add(doorPanel);
+  const doorInset = mat(0xab84d6);
   [0.7, 1.95].forEach(y => {
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.03), M.woodDark);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.03), doorInset);
     panel.position.set(0, y, 0.14); doorGroup.add(panel);
   });
   const doorKnob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), M.star);
@@ -236,10 +284,11 @@
   const picGroup = new THREE.Group();
   picGroup.position.set(-3.7, 2.5, -ROOM / 2 + 0.16);
   scene.add(picGroup);
-  const picFrame = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.8, 0.08), M.pictureFrame);
+  const picFrame = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.95, 0.1), M.pictureFrame);
   picGroup.add(picFrame);
-  const picArt = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.62), M.picture);
-  picArt.position.z = 0.05; picGroup.add(picArt);
+  const picMatTex = new THREE.MeshStandardMaterial({ map: makePictureTexture(), roughness: 0.6 });
+  const picArt = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.75), picMatTex);
+  picArt.position.z = 0.06; picGroup.add(picArt);
 
   // Star decorations on wall
   for (let i = 0; i < 6; i++) {
@@ -254,54 +303,136 @@
   bed.position.set(3.2, 0, -2.8);
   scene.add(bed);
   const addTo = (g, mesh) => { mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); return mesh; };
-  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 3.4), M.wood)).position.y = 0.25;
-  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.35, 3.1), M.bed)).position.y = 0.67;
-  const bedBlanket = addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 2.0), M.blanket));
-  bedBlanket.position.set(0, 0.9, 0.5);
-  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.6, 0.2), M.woodDark)).position.set(0, 1.0, -1.6);
-  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.6), M.pillow)).position.set(-0.5, 0.92, -1.2);
-  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.6), M.pillow)).position.set(0.5, 0.92, -1.2);
+  // Romantic canopy bed with a tufted headboard
+  // turned legs with knobs
+  [[-1.15, -1.6], [1.15, -1.6], [-1.15, 1.6], [1.15, 1.6]].forEach(([x, z]) => {
+    const leg = addTo(bed, new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.05, 0.4, 12), M.woodDark));
+    leg.position.set(x, 0.2, z);
+    const knob = addTo(bed, new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), M.wood));
+    knob.position.set(x, 0.42, z);
+  });
+  // frame and footboard
+  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.26, 3.6), M.wood)).position.y = 0.42;
+  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.46, 0.12), M.wood)).position.set(0, 0.72, 1.78);
+  // mattress
+  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.36, 0.3, 3.42), M.bed)).position.y = 0.65;
+  // tall upholstered headboard with tufting
+  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.56, 1.15, 0.16), M.pillow)).position.set(0, 1.2, -1.78);
+  const headTop = addTo(bed, new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.56, 14), M.pillow));
+  headTop.rotation.z = Math.PI / 2; headTop.position.set(0, 1.77, -1.78);
+  [[-0.7, 1.4], [0, 1.4], [0.7, 1.4], [-0.35, 1.1], [0.35, 1.1]].forEach(([x, y]) => {
+    addTo(bed, new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), M.blanket)).position.set(x, y, -1.69);
+  });
+  // duvet (the animated blanket keeps the same pivot for the sleep action)
+  const bedBlanket = addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 2.35), M.blanket));
+  bedBlanket.position.set(0, 0.92, 0.55);
+  // folded throw at the foot
+  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 0.5), M.pillow)).position.set(0, 0.84, 1.38);
+  // big pillows plus two small accent cushions
+  [[-0.58, -1.2], [0.58, -1.2]].forEach(([x, z]) => {
+    const p = addTo(bed, new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), M.pillow));
+    p.scale.set(1, 0.32, 0.6); p.position.set(x, 0.98, z);
+  });
+  // canopy posts, finials and rails
+  [[-1.25, -1.7], [1.25, -1.7], [-1.25, 1.7], [1.25, 1.7]].forEach(([x, z]) => {
+    const post = addTo(bed, new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.4, 10), M.woodDark));
+    post.position.set(x, 1.6, z);
+    const finial = addTo(bed, new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), M.wood));
+    finial.position.set(x, 2.84, z);
+  });
+  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.05, 0.05), M.woodDark)).position.set(0, 2.8, -1.7);
+  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.05, 0.05), M.woodDark)).position.set(0, 2.8, 1.7);
+  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 3.45), M.woodDark)).position.set(-1.25, 2.8, 0);
+  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 3.45), M.woodDark)).position.set(1.25, 2.8, 0);
+  // soft lilac canopy fabric and sheer drapes at the head
+  const canopyMat = new THREE.MeshStandardMaterial({ color: 0xd8b9ef, transparent: true, opacity: 0.5, side: THREE.DoubleSide, roughness: 0.9 });
+  addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.02, 3.45), canopyMat)).position.y = 2.82;
+  [-1.02, 1.02].forEach(x => {
+    const drape = addTo(bed, new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.5, 0.04), canopyMat));
+    drape.position.set(x, 2.0, -1.68);
+  });
 
-  // Desk
+  // Desk — slim top on a black metal frame with a floating drawer unit
   const desk = new THREE.Group();
   desk.position.set(-3.2, 0, -3.8);
   scene.add(desk);
-  addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.15, 1.1), M.wood)).position.y = 1.0;
-  [[-1, -0.45], [1, -0.45], [-1, 0.45], [1, 0.45]].forEach(([x, z]) => {
-    addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.12), M.woodDark)).position.set(x * 0.95, 0.5, z);
+  const metalMat = mat(0x2f3440, { roughness: 0.4, metalness: 0.55 });
+  addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.07, 1.35), M.wood)).position.y = 1.02;
+  // U-shaped metal side frames
+  [-1.12, 1.12].forEach(x => {
+    addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.0, 0.06), metalMat)).position.set(x, 0.5, -0.58);
+    addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.0, 0.06), metalMat)).position.set(x, 0.5, 0.58);
+    addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 1.2), metalMat)).position.set(x, 0.04, 0);
+    addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 1.2), metalMat)).position.set(x, 0.98, 0);
   });
-  const lampBase = addTo(desk, new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.1, 16), M.woodDark));
-  lampBase.position.set(0.7, 1.12, -0.2);
-  const lampShade = addTo(desk, new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.3, 16, 1, true), M.lamp));
-  lampShade.position.set(0.7, 1.3, -0.2);
+  // floating drawer unit
+  addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.52, 1.05), M.woodDark)).position.set(0.78, 0.72, 0);
+  [0.55, 0.83].forEach(y => {
+    addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.2, 0.04), M.wood)).position.set(0.78, y, 0.54);
+    const knob = addTo(desk, new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), metalMat));
+    knob.position.set(0.78, y, 0.58);
+  });
+  const lampBase = addTo(desk, new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.06, 16), metalMat));
+  lampBase.position.set(-0.85, 1.08, -0.3);
+  const lampArm = addTo(desk, new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.34, 8), metalMat));
+  lampArm.position.set(-0.85, 1.26, -0.3); lampArm.rotation.z = 0.25;
+  const lampShade = addTo(desk, new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.22, 16, 1, true), M.lamp));
+  lampShade.position.set(-0.78, 1.42, -0.3);
   const books = addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.35), M.book));
-  books.position.set(-0.5, 1.13, 0.1);
-  addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.1, 0.32), M.book2)).position.set(-0.5, 1.23, 0.1);
+  books.position.set(-0.2, 1.12, 0.18);
+  addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.1, 0.32), M.book2)).position.set(-0.2, 1.23, 0.18);
+  // laptop
+  const laptopBase = addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.03, 0.34), metalMat));
+  laptopBase.position.set(0.25, 1.08, -0.05);
+  const laptopScreen = addTo(desk, new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, 0.02), mat(0x1c2230, { roughness: 0.3, metalness: 0.4 })));
+  laptopScreen.position.set(0.25, 1.25, -0.21); laptopScreen.rotation.x = -0.18;
 
-  // Wardrobe (door opens on tap)
+  // Wardrobe — two paneled doors with a cornice and plinth
   const wardrobe = new THREE.Group();
   wardrobe.position.set(-4.2, 0, 1.8);
   wardrobe.rotation.y = Math.PI / 2;
   scene.add(wardrobe);
-  addTo(wardrobe, new THREE.Mesh(new THREE.BoxGeometry(2.0, 3.2, 1.2), M.wood)).position.set(0, 1.6, 0);
+  const wTrim = mat(0x8a5a36, { roughness: 0.6 });
+  // hollow carcass: back, sides, top and bottom
+  addTo(wardrobe, new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.3, 0.07), M.wood)).position.set(0, 1.72, -0.6);
+  addTo(wardrobe, new THREE.Mesh(new THREE.BoxGeometry(0.07, 3.3, 1.25), M.wood)).position.set(-1.06, 1.72, 0);
+  addTo(wardrobe, new THREE.Mesh(new THREE.BoxGeometry(0.07, 3.3, 1.25), M.wood)).position.set(1.06, 1.72, 0);
+  addTo(wardrobe, new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.07, 1.25), M.wood)).position.set(0, 3.34, 0);
+  addTo(wardrobe, new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.07, 1.25), M.wood)).position.set(0, 0.08, 0);
+  // cornice, plinth and turned feet
+  addTo(wardrobe, new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 1.4), wTrim)).position.set(0, 3.44, 0);
+  addTo(wardrobe, new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 1.4), wTrim)).position.set(0, 0.05, 0);
+  [[-1.0, -0.55], [1.0, -0.55], [-1.0, 0.55], [1.0, 0.55]].forEach(([x, z]) => {
+    addTo(wardrobe, new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.035, 0.1, 8), wTrim)).position.set(x, 0.06, z);
+  });
+  // left door, hinged on the left edge
   const doorPivot = new THREE.Group();
-  doorPivot.position.set(-0.5, 0, 0.61);
+  doorPivot.position.set(-1.02, 0, 0.64);
   wardrobe.add(doorPivot);
-  const door = addTo(doorPivot, new THREE.Mesh(new THREE.BoxGeometry(1.0, 3.0, 0.08), M.woodDark));
-  door.position.set(0.5, 1.6, 0);
-  const handle = addTo(doorPivot, new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), M.star));
-  handle.position.set(0.9, 1.6, 0.08);
+  const door = addTo(doorPivot, new THREE.Mesh(new THREE.BoxGeometry(1.0, 3.24, 0.08), M.woodDark));
+  door.position.set(0.5, 1.7, 0);
+  addTo(doorPivot, new THREE.Mesh(new THREE.BoxGeometry(0.74, 2.62, 0.03), wTrim)).position.set(0.5, 1.7, 0.06);
+  addTo(doorPivot, new THREE.Mesh(new THREE.BoxGeometry(0.6, 2.46, 0.02), M.wood)).position.set(0.5, 1.7, 0.075);
+  const handle = addTo(doorPivot, new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.36, 8), wTrim));
+  handle.position.set(0.9, 1.6, 0.1);
+  // right door, hinged on the right edge
   const doorRight = new THREE.Group();
-  doorRight.position.set(0.5, 0, 0.61);
+  doorRight.position.set(1.02, 0, 0.64);
   wardrobe.add(doorRight);
-  const door2 = addTo(doorRight, new THREE.Mesh(new THREE.BoxGeometry(1.0, 3.0, 0.08), M.woodDark));
-  door2.position.set(-0.5, 1.6, 0);
-  // Mirror inside front
-  addTo(wardrobe, new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.2, 0.02), M.mirror)).position.set(0, 1.4, 0.55);
+  const door2 = addTo(doorRight, new THREE.Mesh(new THREE.BoxGeometry(1.0, 3.24, 0.08), M.woodDark));
+  door2.position.set(-0.5, 1.7, 0);
+  addTo(doorRight, new THREE.Mesh(new THREE.BoxGeometry(0.74, 2.62, 0.03), wTrim)).position.set(-0.5, 1.7, 0.06);
+  addTo(doorRight, new THREE.Mesh(new THREE.BoxGeometry(0.6, 2.46, 0.02), M.wood)).position.set(-0.5, 1.7, 0.075);
+  const handle2 = addTo(doorRight, new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.36, 8), wTrim));
+  handle2.position.set(-0.9, 1.6, 0.1);
+  // mirror on the inside back panel and a hanging rail
+  addTo(wardrobe, new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.5, 0.02), M.mirror)).position.set(0, 1.85, -0.56);
+  const rail = addTo(wardrobe, new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.95, 8), wTrim));
+  rail.rotation.z = Math.PI / 2; rail.position.set(0, 2.95, -0.3);
 
   // Clothes (hidden until wardrobe opens)
   const clothes = new THREE.Group();
-  clothes.position.set(0, 1.6, 0.2);
+  clothes.position.set(0, 1.7, 0.2);
   wardrobe.add(clothes);
   const dressMesh = addTo(clothes, new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 12), M.dress));
   dressMesh.position.set(-0.3, 0, 0.1);
@@ -310,16 +441,41 @@
   shirt.position.set(0.3, 0.2, 0.1);
   shirt.visible = false;
 
-  // Chair — placed in front of the desk and turned to face it
+  // Chair — modern office chair with a five-star wheel base
   const chair = new THREE.Group();
   chair.position.set(-3.2, 0, -2.2);
   chair.rotation.y = Math.PI;
   scene.add(chair);
-  addTo(chair, new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.8), M.wood)).position.y = 0.5;
-  addTo(chair, new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.9, 0.1), M.wood)).position.set(0, 0.95, -0.35);
-  [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]].forEach(([x, z]) => {
-    addTo(chair, new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.08), M.woodDark)).position.set(x, 0.25, z);
+  const chairMetal = mat(0x2f3440, { roughness: 0.35, metalness: 0.6 });
+  const chairFabric = mat(0x4a7ad8, { roughness: 0.85 });
+  // star base with casters
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const arm = addTo(chair, new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.42), chairMetal));
+    arm.position.set(Math.sin(a) * 0.21, 0.06, Math.cos(a) * 0.21);
+    arm.rotation.y = a;
+    const wheel = addTo(chair, new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), mat(0x14171e)));
+    wheel.position.set(Math.sin(a) * 0.4, 0.045, Math.cos(a) * 0.4);
+  }
+  // gas lift and hub
+  addTo(chair, new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 10), chairMetal)).position.y = 0.24;
+  addTo(chair, new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 12), chairMetal)).position.y = 0.1;
+  // seat cushion
+  const seat = addTo(chair, new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.13, 0.68), chairFabric));
+  seat.position.y = 0.48;
+  addTo(chair, new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.06, 0.72), chairMetal)).position.y = 0.4;
+  // curved backrest
+  const backRest = addTo(chair, new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.72, 0.1), chairFabric));
+  backRest.position.set(0, 0.98, -0.32); backRest.rotation.x = -0.1;
+  const backTop = addTo(chair, new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.68, 12), chairFabric));
+  backTop.rotation.z = Math.PI / 2; backTop.position.set(0, 1.33, -0.34);
+  // armrests
+  [-0.38, 0.38].forEach(x => {
+    addTo(chair, new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.26, 0.05), chairMetal)).position.set(x, 0.58, -0.06);
+    addTo(chair, new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.42), chairFabric)).position.set(x, 0.72, -0.08);
   });
+  // back support spine
+  addTo(chair, new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.06), chairMetal)).position.set(0, 0.62, -0.34);
 
   // Shelf
   box(1.6, 0.1, 0.4, M.wood, 3.6, 2.6, -ROOM / 2 + 0.4);
@@ -379,22 +535,30 @@
   const smallLeaf = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), M.leaf);
   smallLeaf.position.set(-4.3, 0.65, -1.6); smallLeaf.castShadow = true; scene.add(smallLeaf);
 
-  // Room lamp: tap the lamp or use the "چراغ" button to toggle it
+  // Room lamp: a cluster of three warm glass globe pendants
   const pendant = new THREE.Group();
   pendant.position.set(0.2, 0, 0.8);
   scene.add(pendant);
-  const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.2, 8), M.woodDark);
-  cord.position.y = 3.8; pendant.add(cord);
-  const shadeMat = mat(0xfff6e2, { emissive: 0xffcf87, emissiveIntensity: 0.04, side: THREE.DoubleSide });
-  const pendantShade = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.45, 24, 1, true), shadeMat);
-  pendantShade.position.y = 3.05; pendantShade.castShadow = true; pendant.add(pendantShade);
+  const lampMetal = mat(0x3a3f4c, { roughness: 0.35, metalness: 0.6 });
+  const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 18), lampMetal);
+  rose.position.y = 4.42; pendant.add(rose);
+  const shadeMat = mat(0xfff6e2, { emissive: 0xffcf87, emissiveIntensity: 0.04, transparent: true, opacity: 0.85 });
   const bulbMat = new THREE.MeshBasicMaterial({ color: 0x9a9a94 });
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), bulbMat);
-  bulb.position.y = 2.95; pendant.add(bulb);
-  const lampLight = new THREE.PointLight(0xffd9a0, 0, 12, 2);
-  lampLight.position.set(0.2, 2.9, 0.8);
+  const lampTargets = [];
+  [[-0.34, 3.32, 0.06], [0.0, 3.02, -0.12], [0.34, 2.74, 0.08]].forEach(([x, y, z]) => {
+    const drop = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 4.42 - y, 6), lampMetal);
+    drop.position.set(x, (4.42 + y) / 2, z); pendant.add(drop);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.09, 12), lampMetal);
+    cap.position.set(x, y + 0.19, z); pendant.add(cap);
+    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.19, 20, 16), shadeMat);
+    globe.position.set(x, y, z); globe.castShadow = true; pendant.add(globe);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), bulbMat);
+    bulb.position.set(x, y, z); pendant.add(bulb);
+    lampTargets.push(globe, bulb);
+  });
+  const lampLight = new THREE.PointLight(0xffd9a0, 0, 14, 2);
+  lampLight.position.set(0.2, 3.0, 0.8);
   scene.add(lampLight);
-  const lampTargets = [pendantShade, bulb];
   const lampBtn = document.querySelector('[data-act="light"]');
   const nightCanvas = document.createElement('canvas');
   nightCanvas.width = 4; nightCanvas.height = 256;
